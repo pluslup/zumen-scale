@@ -117,8 +117,18 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:13px}
 .status{position:absolute;left:12px;bottom:12px;right:12px;z-index:2;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;pointer-events:none}
 .status span{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:3px 9px;font-size:12px;color:var(--muted)}
 .mbar{position:absolute;left:50%;bottom:52px;transform:translateX(-50%);z-index:3;display:flex;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:8px 10px 8px 16px;box-shadow:0 4px 16px rgba(0,0,0,.18);max-width:calc(100% - 24px);flex-wrap:wrap;justify-content:center}
-.mbar .val{font-family:var(--f-num);font-size:22px;font-weight:600;color:var(--mark2);white-space:nowrap}
-.mbar .val small{font-size:13px;color:var(--muted);font-weight:400;margin-left:4px}
+.mbar .mtitle{font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}
+.mfields{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.mf{display:flex;align-items:center;gap:5px}
+.mf span{font-size:12px;color:var(--muted);white-space:nowrap}
+.mf input{width:112px;font-family:var(--f-num);font-size:20px;font-weight:600;color:var(--mark2);text-align:right;padding:3px 8px;min-height:38px}
+.mf.ang input{width:76px}
+.mf em{font-style:normal;font-size:12px;color:var(--muted)}
+.mmsg{font-size:13px;color:var(--muted)}
+.snapb{padding:5px 10px!important;min-height:34px!important}
+.tb.opts select{min-height:34px;width:auto;padding:4px 6px}
+.snapstep{display:flex;align-items:center;gap:5px}
+.snapmark{position:absolute;z-index:4;pointer-events:none;font-size:11px;font-weight:700;color:var(--accent-ink);background:var(--accent);border-radius:4px;padding:1px 5px;transform:translate(10px,-24px)}
 .stage .texted{position:absolute;z-index:4;width:auto;min-width:160px;max-width:70%;font:700 16px var(--f-body);padding:4px 8px;border:2px solid var(--accent);border-radius:6px;background:var(--panel)}
 .busy{position:absolute;inset:0;display:grid;place-items:center;z-index:6;background:color-mix(in srgb,var(--desk) 60%,transparent);font-weight:700}
 .dropmask{position:fixed;inset:0;z-index:20;display:grid;place-items:center;pointer-events:none;
@@ -260,7 +270,13 @@ input.tk-active{outline:2px solid var(--accent);outline-offset:1px}
   .status{left:8px;right:8px;bottom:8px}
   .status #tip{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100% - 64px)}
   .mbar{bottom:44px}
-  .mbar .val{font-size:18px}
+  .mf input{width:92px;font-size:17px}
+  .mf.ang input{width:64px}
+  .mbar{padding:6px 8px;gap:6px;max-width:calc(100% - 16px)}
+  .mbar .mtitle{display:none}
+  .mfields{flex-wrap:nowrap;gap:6px}
+  .mf span{font-size:11px}
+  .snapstep .szlbl{display:inline}
   .tenkey{left:0;right:0;bottom:0;width:auto;border-radius:14px 14px 0 0;padding:8px max(10px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px));gap:6px}
   .tenkey.left{left:0;right:0}
   .tk-head{flex-direction:row;align-items:center;gap:8px}
@@ -297,6 +313,7 @@ input.tk-active{outline:2px solid var(--accent);outline-offset:1px}
     <symbol id="i-shape" viewBox="0 0 24 24"><circle cx="8.5" cy="8.5" r="5"/><rect x="12" y="12" width="8.5" height="8.5" rx="1"/></symbol>
     <symbol id="s-ellipse" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8" ry="6.5"/></symbol>
     <symbol id="s-rect" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1"/></symbol>
+    <symbol id="s-line" viewBox="0 0 24 24"><path d="M4 19L20 5"/></symbol>
     <symbol id="s-arrow" viewBox="0 0 24 24"><path d="M4 18L19 5 M12 5h7v7"/></symbol>
     <symbol id="i-prev" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
     <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
@@ -396,7 +413,9 @@ input.tk-active{outline:2px solid var(--accent);outline-offset:1px}
         <li><b>計測</b>：2点をなぞると実寸を表示。「図面に残す」で記入</li>
         <li>残した寸法は、線や数字をつかんで移動、端点で長さ調整</li>
         <li><b>ペン</b>・<b>文字</b>で書き込み、<b>消しゴム</b>で削除</li>
-        <li><b>図形</b>：円・四角形・矢印をドラッグで描く（Shiftで正円・正方形）</li>
+        <li><b>図形</b>：円・四角形・直線・矢印をドラッグで描く（Shiftで正円・正方形）</li>
+        <li><b>長さを数字で指定</b>：計測や図形を描いたあと、画面下の欄に長さ（例 5000）・角度・幅・高さを入力するとその寸法になります</li>
+        <li><b>吸着</b>：線の向きは45°ごと、端は他の書き込みの端点・角に吸い付き、長さは「刻み」の単位で丸められます</li>
         <li><b>動かす</b>：寸法・文字・ペン・図形をつかんで移動。図形は角の丸で大きさを変更</li>
         <li><b>修正</b>：書き込みを<b>ダブルクリック</b>（iPad・スマホは<b>ダブルタップ</b>）。文字は内容、寸法・図形は位置・長さ・色・サイズを直せます</li>
       </ul>
@@ -487,8 +506,16 @@ input.tk-active{outline:2px solid var(--accent);outline-offset:1px}
             <div class="seg shapeseg" role="group" aria-label="図形の種類" id="shapeSeg">
               <button type="button" data-v="ellipse" aria-pressed="true"><svg><use href="#s-ellipse"/></svg>円</button>
               <button type="button" data-v="rect" aria-pressed="false"><svg><use href="#s-rect"/></svg>四角</button>
+              <button type="button" data-v="line" aria-pressed="false"><svg><use href="#s-line"/></svg>直線</button>
               <button type="button" data-v="arrow" aria-pressed="false"><svg><use href="#s-arrow"/></svg>矢印</button>
             </div>
+          </div>
+          <div class="grp" id="optSnap" role="group" aria-label="吸着">
+            <span class="szlbl">吸着</span>
+            <button type="button" class="toggle snapb" id="snapAngle" aria-pressed="true" title="線の向きを0°・45°・90°…に吸い付ける">角度</button>
+            <button type="button" class="toggle snapb" id="snapEnd" aria-pressed="true" title="ほかの書き込みの端点・角に吸い付ける">端点</button>
+            <span class="snapstep" id="snapStepBox"><label class="szlbl" for="snapStep">刻み</label>
+            <select id="snapStep" title="長さをこの単位で丸める"><option value="0">なし</option><option value="1">1</option><option value="10" selected>10</option><option value="50">50</option><option value="100">100</option><option value="500">500</option></select><span class="szunit">mm</span></span>
           </div>
           <div class="grp" id="optSize">
             <span class="szlbl" id="sizeLbl">文字サイズ</span>
@@ -504,10 +531,13 @@ input.tk-active{outline:2px solid var(--accent);outline-offset:1px}
     </div>
     <button type="button" class="primary fab ph-scale" id="toWorkFab" hidden>縮尺を確定して次へ ›</button>
     <div class="mbar" id="mbar" hidden>
-      <span class="val" id="mval"></span>
+      <span class="mtitle" id="mTitle">計測</span>
+      <div class="mfields" id="mFields"></div>
+      <span class="mmsg" id="mMsg" hidden></span>
       <button type="button" class="primary" id="mKeep">図面に残す</button>
       <button type="button" id="mClear">消す</button>
     </div>
+    <div class="snapmark" id="snapTip" hidden>端点</div>
     <div class="dimed" id="dimEd" hidden>
       <label for="dimEdIn" id="dimEdLbl">① の実寸</label>
       <input type="number" id="dimEdIn" step="any" min="0" inputmode="decimal" placeholder="例 3640">
@@ -545,6 +575,11 @@ const $ = s => document.querySelector(s);
 const PAPERS = {A4:[210,297],A3:[297,420],A2:[420,594],A1:[594,841],B4:[257,364],B3:[364,515]};
 const MAXSIDE = 8192, MAXAREA = 15e6;   // iPad Safari refuses canvases above ~16.7M px
 const COLORS = {red:'#d7263d', blue:'#1f6fd1', black:'#1c1c1c', green:'#2c8a3e'};
+function loadSnap(){
+  const d = {angle:true, end:true, step:10};
+  try{ return Object.assign(d, JSON.parse(localStorage.getItem('zumen-snap') || '{}')); }catch(_){ return d; }
+}
+function saveSnap(){ try{ localStorage.setItem('zumen-snap', JSON.stringify(S.snap)); }catch(_){} }
 const SIZE_DEFAULT = {text:5, pen:0.7, dim:3, shape:0.7};   // paper millimetres: text height, pen width, dimension figure height
 const EXPORT_MM_PER_PX = 0.22;   // 1 on-screen px of a dimension mark ≈ 0.22 mm on paper
 const COARSE = matchMedia('(pointer:coarse)').matches;
@@ -552,7 +587,7 @@ const S = { src:null, name:'', kind:'image', pxPerMm0:null, imgScale:1, pdf:null
   lines:[], sel:-1, asIs:false, anns:[], hist:[], tool:'line', pending:null, hover:null, measure:null, stroke:null,
   view:{k:1,ox:0,oy:0}, mode:'u', color:'red', size:'m', ortho:false, penSeen:false,
   fmt:'pdf', withAnns:false, editing:undefined, textAt:null, textSize:20, loadNote:'',
-  phase:'start', shapeKind:'ellipse', shapeDraft:null, selAnn:-1, mm:{...SIZE_DEFAULT}, styleHist:false, future:[], penOnly:false, pdfPage:null, pdfBytes:null, srcScale:1, rot:0, hi:null, hiTask:null, srcGen:0, pageHasAnnots:false };
+  phase:'start', snap:loadSnap(), snapMark:null, lastShape:null, sizeHistFor:null, shapeKind:'ellipse', shapeDraft:null, selAnn:-1, mm:{...SIZE_DEFAULT}, styleHist:false, future:[], penOnly:false, pdfPage:null, pdfBytes:null, srcScale:1, rot:0, hi:null, hiTask:null, srcGen:0, pageHasAnnots:false };
 
 const cv = $('#cv'), ctx = cv.getContext('2d'), stage = $('#stage');
 let dpr = 1;
@@ -661,6 +696,18 @@ function drawPen(g, s){
   for(let i=1;i<p.length-1;i++){ const mx=(p[i].x+p[i+1].x)/2, my=(p[i].y+p[i+1].y)/2; g.quadraticCurveTo(p[i].x,p[i].y,mx,my); }
   g.lineTo(p[p.length-1].x, p[p.length-1].y); g.stroke(); g.restore();
 }
+function shapeReadout(sh, c){
+  if(!c) return '';
+  const k = ratio(), dx = Math.abs(sh.b.x-sh.a.x)*c.sx*k, dy = Math.abs(sh.b.y-sh.a.y)*c.sy*k;
+  if(sh.kind==='rect' || sh.kind==='ellipse') return `${fmt(dx)} × ${fmt(dy)} mm`;
+  return `${fmt(Math.hypot(dx, dy))} mm`;
+}
+function drawTag(g, P, text, px, color){
+  g.save(); g.font = `600 ${px(12.5)}px ${FONT()}`;
+  const tw = g.measureText(text).width, x = P.x + px(14), y = P.y - px(16);
+  g.fillStyle = color; rr(g, x, y-px(11), tw+px(14), px(22), px(5)); g.fill();
+  g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.fillText(text, x+px(7), y+px(0.5)); g.restore();
+}
 function drawShape(g, sh){
   const {a, b, w} = sh;
   g.save(); g.strokeStyle = sh.color; g.fillStyle = sh.color; g.lineWidth = w; g.lineJoin = 'round'; g.lineCap = 'round';
@@ -668,6 +715,8 @@ function drawShape(g, sh){
     g.strokeRect(Math.min(a.x,b.x), Math.min(a.y,b.y), Math.abs(b.x-a.x), Math.abs(b.y-a.y));
   } else if(sh.kind==='ellipse'){
     g.beginPath(); g.ellipse((a.x+b.x)/2, (a.y+b.y)/2, Math.abs(b.x-a.x)/2 || 0.01, Math.abs(b.y-a.y)/2 || 0.01, 0, 0, Math.PI*2); g.stroke();
+  } else if(sh.kind==='line'){
+    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
   } else {
     const dx = b.x-a.x, dy = b.y-a.y, L = Math.hypot(dx,dy) || 1, ux = dx/L, uy = dy/L;
     const head = Math.min(L*0.6, w*6 + w*2), half = head*0.45;
@@ -727,12 +776,21 @@ function paint(){
     });
   }
   if(S.stroke) drawPen(ctx, S.stroke);
-  if(S.shapeDraft) drawShape(ctx, S.shapeDraft);
+  if(S.shapeDraft){
+    drawShape(ctx, S.shapeDraft);
+    const t = shapeReadout(S.shapeDraft, c);
+    if(t) drawTag(ctx, S.shapeDraft.b, t, px, css('--mark2'));
+  }
+  if(S.snapMark){
+    const q = S.snapMark, r0 = px(7);
+    ctx.save(); ctx.strokeStyle = css('--accent'); ctx.lineWidth = px(2);
+    ctx.strokeRect(q.x-r0, q.y-r0, r0*2, r0*2); ctx.restore();
+  }
   if(S.measure){
     drawDim(ctx, S.measure.a, S.measure.b, {color:mark2, label: c ? '実長 '+fmt(realLen(S.measure.a,S.measure.b,c))+' mm' : '縮尺が未設定です', px, handles:true, strong:true});
   }
   if(S.pending && S.hover){
-    const b = snap(S.pending, S.hover, shiftDown||S.ortho);
+    const b = endFor(S.pending, S.hover, shiftDown||S.ortho, 'line');
     const lbl = S.tool==='measure' && c ? fmt(realLen(S.pending,b,c))+' mm' : '';
     drawDim(ctx, S.pending, b, {color:S.tool==='measure'?mark2:mark, label:lbl, px, dashed:true});
   }
@@ -783,7 +841,7 @@ const mctx = document.createElement('canvas').getContext('2d');
 function textBox(t){ mctx.font = `700 ${t.size}px ${FONT()}`; return {x:t.p.x, y:t.p.y, w:mctx.measureText(t.text).width, h:t.size*1.2}; }
 function shapeDist(p, sh){
   const {a, b} = sh;
-  if(sh.kind==='arrow') return segDist(p, a, b);
+  if(sh.kind==='arrow' || sh.kind==='line') return segDist(p, a, b);
   if(sh.kind==='rect'){
     const c = [{x:a.x,y:a.y},{x:b.x,y:a.y},{x:b.x,y:b.y},{x:a.x,y:b.y}];
     return Math.min(...c.map((q,i) => segDist(p, q, c[(i+1)%4])));
@@ -868,17 +926,63 @@ function snap(a, b, on){
   if(!on) return b;
   return Math.abs(b.x-a.x) >= Math.abs(b.y-a.y) ? {x:b.x, y:a.y} : {x:a.x, y:b.y};
 }
+/* ---------- snapping: endpoints, 45° angles, round lengths ---------- */
+function snapCands(skip){
+  const c = [];
+  S.anns.forEach(a => {
+    if(a === skip) return;
+    if(a.type==='dim' || (a.type==='shape' && (a.kind==='line' || a.kind==='arrow'))){ c.push(a.a, a.b); c.push({x:(a.a.x+a.b.x)/2, y:(a.a.y+a.b.y)/2}); }
+    else if(a.type==='shape'){
+      c.push(a.a, a.b, {x:a.a.x, y:a.b.y}, {x:a.b.x, y:a.a.y});
+      if(a.kind==='ellipse') c.push({x:(a.a.x+a.b.x)/2, y:(a.a.y+a.b.y)/2});
+    }
+    else if(a.type==='pen' && a.pts.length > 1) c.push(a.pts[0], a.pts[a.pts.length-1]);
+  });
+  if(S.measure && S.measure !== skip) c.push(S.measure.a, S.measure.b);
+  if(S.phase==='scale') S.lines.forEach(l => { if(l !== skip) c.push(l.a, l.b); });
+  return c;
+}
+function nearestCand(sp, skip){
+  if(!S.snap.end) return null;
+  const R = (COARSE ? 22 : 11) / S.view.k;
+  let best = null, bd = R;
+  for(const q of snapCands(skip)){ const d = Math.hypot(q.x-sp.x, q.y-sp.y); if(d < bd){ bd = d; best = q; } }
+  return best;
+}
+function snapStart(sp){ const q = nearestCand(sp); S.snapMark = q; return q ? {x:q.x, y:q.y} : sp; }
+// where the end of a straight line / box should land
+function smartEnd(a, raw, kind, skip){
+  S.snapMark = null;
+  const q = nearestCand(raw, skip);
+  if(q){ S.snapMark = q; return {x:q.x, y:q.y}; }
+  const c = calib(), sx = c ? c.sx : 1, sy = c ? c.sy : 1;
+  const useStep = S.snap.step > 0 && c && S.phase==='work', st = useStep ? S.snap.step/ratio() : 0;
+  let dx = (raw.x-a.x)*sx, dy = (raw.y-a.y)*sy;   // paper millimetres
+  if(kind==='rect' || kind==='ellipse'){
+    if(useStep){ dx = Math.round(dx/st)*st; dy = Math.round(dy/st)*st; }
+    return {x:a.x + dx/sx, y:a.y + dy/sy};
+  }
+  let L = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
+  if(S.snap.angle){ const q45 = Math.PI/4, t = Math.round(ang/q45)*q45; if(Math.abs(t-ang) < 7*Math.PI/180) ang = t; }
+  if(useStep && L > 0) L = Math.max(st, Math.round(L/st)*st);
+  return {x:a.x + Math.cos(ang)*L/sx, y:a.y + Math.sin(ang)*L/sy};
+}
+function endFor(a, raw, hard, kind, skip){
+  if(hard){ S.snapMark = null; return (kind==='rect' || kind==='ellipse') ? constrainShape(a, raw, true, kind) : snap(a, raw, true); }
+  return smartEnd(a, raw, kind, skip);
+}
 const DRAW_TOOLS = ['line','measure','pen','text','erase','shape'];
 // keep circles/squares round, arrows straight
 function constrainShape(a, b, on, kind){
   if(!on) return b;
-  if(kind==='arrow' || !kind) return snap(a, b, true);
+  if(kind==='arrow' || kind==='line' || !kind) return snap(a, b, true);
   const d = Math.max(Math.abs(b.x-a.x), Math.abs(b.y-a.y));
   return {x:a.x + Math.sign(b.x-a.x || 1)*d, y:a.y + Math.sign(b.y-a.y || 1)*d};
 }
 cv.addEventListener('pointerdown', e => {
   if(!S.src) return;
   if(!dimEd.hidden && e.button===0 && S.tool!=='pan' && !spaceDown) closeDimEd();
+  if(document.activeElement && document.activeElement.closest && document.activeElement.closest('#mbar')) document.activeElement.blur();
   cv.setPointerCapture(e.pointerId);
   const p = local(e); pts.set(e.pointerId, p);
   if(e.pointerType==='pen' && !S.penSeen){ S.penSeen = true; setPenOnly(true); }
@@ -910,10 +1014,11 @@ cv.addEventListener('pointerdown', e => {
       const m = hitDimBody(p);
       if(m){ drag = {type:'move', ...m, s0:sp, a0:{...m.line.a}, b0:{...m.line.b}, pushed:false}; return; }
     }
-    drag = {type:'draw', start:sp, sp:p, moved:false}; return;
+    drag = {type:'draw', start:snapStart(sp), sp:p, moved:false}; return;
   }
   if(S.tool==='shape'){
-    S.shapeDraft = {type:'shape', kind:S.shapeKind, a:sp, b:sp, color:COLORS[S.color], w:S.mm.shape/mmpp()};
+    const a0 = snapStart(sp);
+    S.shapeDraft = {type:'shape', kind:S.shapeKind, a:a0, b:{...a0}, color:COLORS[S.color], w:S.mm.shape/mmpp()};
     drag = {type:'shape', sp:p}; draw(); return;
   }
   if(S.tool==='select' && S.anns[S.selAnn] && (S.anns[S.selAnn].type==='shape' || S.anns[S.selAnn].type==='dim')){
@@ -936,8 +1041,8 @@ cv.addEventListener('pointerdown', e => {
       if(j >= 0){
         if(S.tool==='select'){
           S.selAnn = j;
-          S.styleHist = false;
-          markStyle(colorKey(a.color)); syncSizeUi(); syncShapeUi();
+          S.styleHist = false; S.sizeHistFor = null;
+          markStyle(colorKey(a.color)); syncSizeUi(); syncShapeUi(); updateMeasureBar();
         }
         drag = {type:'grab', idx:j, s0:sp, sp:p, orig:JSON.parse(JSON.stringify(a)), moved:false};
         draw(); return;
@@ -971,7 +1076,7 @@ cv.addEventListener('pointermove', e => {
   if(drag.type==='pan'){ S.view.ox = drag.ox + p.x-drag.x; S.view.oy = drag.oy + p.y-drag.y; cv.style.cursor='grabbing'; draw(); placeTextEd(); placeDimEd(); return; }
   if(drag.type==='end'){
     const other = drag.line[drag.key==='a'?'b':'a'];
-    drag.line[drag.key] = snap(other, toSrc(p), e.shiftKey||S.ortho);
+    drag.line[drag.key] = endFor(other, toSrc(p), e.shiftKey||S.ortho, 'line', drag.line);
     draw(); if(drag.kind==='cal') updateDerived(); if(drag.kind==='tmp') updateMeasureBar(); return;
   }
   if(drag.type==='grab'){
@@ -995,12 +1100,12 @@ cv.addEventListener('pointermove', e => {
     draw(); return;
   }
   if(drag.type==='shape'){
-    S.shapeDraft.b = constrainShape(S.shapeDraft.a, toSrc(p), e.shiftKey||S.ortho, S.shapeDraft.kind); draw(); return;
+    S.shapeDraft.b = endFor(S.shapeDraft.a, toSrc(p), e.shiftKey||S.ortho, S.shapeDraft.kind); draw(); return;
   }
   if(drag.type==='shapeEnd'){
     if(!drag.pushed){ pushHist(); drag.pushed = true; }
     const other = drag.sh[drag.key==='a' ? 'b' : 'a'];
-    drag.sh[drag.key] = constrainShape(other, toSrc(p), e.shiftKey||S.ortho, drag.sh.kind);
+    drag.sh[drag.key] = endFor(other, toSrc(p), e.shiftKey||S.ortho, drag.sh.kind || 'line', drag.sh);
     cv.style.cursor = 'grabbing'; draw(); return;
   }
   if(drag.type==='pen'){
@@ -1022,7 +1127,7 @@ function endPointer(e){
   if(drag.type==='pinch'){ if(pts.size===0) drag=null; return; }
   if(drag.type==='draw'){
     const b = toSrc(p), snapOn = e.shiftKey||S.ortho;
-    if(drag.moved || S.pending){ finish(S.pending, snap(S.pending, b, snapOn)); }
+    if(drag.moved || S.pending){ finish(S.pending, endFor(S.pending, b, snapOn, 'line')); S.snapMark = null; }
     else if(e.pointerType === 'mouse'){ S.pending = drag.start; setTip('終点をクリック（Escで取り消し）'); }
   }
   if(drag.type==='pen' && S.stroke){
@@ -1032,10 +1137,14 @@ function endPointer(e){
   }
   if(drag.type==='shape' && S.shapeDraft){
     const d = S.shapeDraft; S.shapeDraft = null;
-    if(Math.hypot(d.b.x-d.a.x, d.b.y-d.a.y)*S.view.k > 8){ pushHist(); S.anns.push(d); }
-    annsChanged();
+    S.snapMark = null;
+    if(Math.hypot(d.b.x-d.a.x, d.b.y-d.a.y)*S.view.k > 8){
+      pushHist(); S.anns.push(d); S.lastShape = d; S.sizeHistFor = d;
+      annsChanged(); focusSizeBar();
+    } else annsChanged();
   }
-  if(drag.type==='shapeEnd' && drag.pushed) annsChanged();
+  if(drag.type==='shapeEnd'){ S.snapMark = null; if(drag.pushed) annsChanged(); }
+  if(drag.type==='end') S.snapMark = null;
   if(drag.type==='tap' && Math.hypot(p.x-drag.sp.x, p.y-drag.sp.y) < 8){
     const sp = toSrc(p), hit = hitAnn(sp);
     if(hit>=0 && S.anns[hit].type==='text') openText(null, hit); else openText(sp, -1);
@@ -1059,7 +1168,7 @@ let lastTap = null;
 function selectAnn(i){
   setTool('select');
   const a = S.anns[i]; if(!a) return;
-  S.selAnn = i; S.styleHist = false;
+  S.selAnn = i; S.styleHist = false; S.sizeHistFor = null;
   markStyle(colorKey(a.color)); syncSizeUi(); syncShapeUi(); draw();
 }
 // returns true when something was opened for editing
@@ -1106,7 +1215,7 @@ function finish(a, b){
   S.pending = null;
   if(Math.hypot(b.x-a.x, b.y-a.y)*S.view.k < 4){ setTipDefault(); draw(); return; }
   const finger = lastPT === 'touch' && !S.penOnly;
-  if(S.tool==='measure'){ S.measure = {a, b}; updateMeasureBar(); if(finger) setTool('pan'); else setTipDefault(); draw(); return; }
+  if(S.tool==='measure'){ S.measure = {a, b}; focusSizeBar(); if(finger) setTool('pan'); else setTipDefault(); draw(); return; }
   S.lines.push({a, b, real:null}); S.sel = S.lines.length-1;
   renderList();
   if(finger) setTool('pan'); else setTipDefault();
@@ -1157,20 +1266,91 @@ function keepAbovePad(sp){
 }
 
 /* ---------- measure bar ---------- */
+/* ---------- size bar: read or type exact lengths / angles / sizes ---------- */
+// what the bar is about right now
+function barTarget(){
+  if(S.measure && (S.tool==='measure' || S.tool==='pan')) return {mode:'measure', obj:S.measure, kind:'dim'};
+  const sel = S.tool==='select' ? S.anns[S.selAnn] : null;
+  if(sel && (sel.type==='dim' || sel.type==='shape')) return {mode:'edit', obj:sel, kind: sel.type==='dim' ? 'dim' : sel.kind};
+  if(S.tool==='shape' && S.lastShape && S.anns.includes(S.lastShape)) return {mode:'edit', obj:S.lastShape, kind:S.lastShape.kind};
+  return null;
+}
+const isBox = k => k==='rect' || k==='ellipse';
+function geomRead(o, kind, c){
+  const k = ratio(), dx = (o.b.x-o.a.x)*c.sx*k, dy = (o.b.y-o.a.y)*c.sy*k;
+  if(isBox(kind)) return {w:Math.abs(dx), h:Math.abs(dy)};
+  let ang = Math.atan2(-dy, dx)*180/Math.PI; if(ang < 0) ang += 360;
+  return {len:Math.hypot(dx, dy), ang};
+}
+function geomWrite(o, kind, v, c){
+  const k = ratio();
+  if(isBox(kind)){
+    const sxn = Math.sign(o.b.x-o.a.x) || 1, syn = Math.sign(o.b.y-o.a.y) || 1;
+    if(v.w > 0) o.b.x = o.a.x + sxn*v.w/(c.sx*k);
+    if(v.h > 0) o.b.y = o.a.y + syn*v.h/(c.sy*k);
+  } else {
+    if(!(v.len > 0)) return;
+    const t = (v.ang || 0)*Math.PI/180;
+    o.b = {x:o.a.x + Math.cos(t)*v.len/(c.sx*k), y:o.a.y - Math.sin(t)*v.len/(c.sy*k)};
+  }
+}
+let barKey = '';
 function updateMeasureBar(){
-  const bar = $('#mbar');
-  if(!S.measure){ bar.hidden = true; return; }
-  const c = calib();
+  const bar = $('#mbar'), T = barTarget(), c = calib();
+  if(!T){ bar.hidden = true; barKey = ''; return; }
   bar.hidden = false;
-  $('#mval').innerHTML = c ? `${fmt(realLen(S.measure.a,S.measure.b,c))}<small>mm</small>` : '<small>先に縮尺を合わせてください</small>';
-  $('#mKeep').disabled = !c;
+  const title = T.mode==='measure' ? '計測' : ({dim:'寸法', line:'直線', arrow:'矢印', rect:'四角', ellipse:'円'})[T.kind];
+  $('#mTitle').textContent = title;
+  $('#mKeep').hidden = T.mode!=='measure'; $('#mKeep').disabled = !c;
+  $('#mClear').textContent = T.mode==='measure' ? '消す' : '閉じる';
+  $('#mMsg').hidden = !!c; $('#mMsg').textContent = '先に縮尺を合わせてください';
+  const box = $('#mFields'); box.hidden = !c;
+  if(!c) return;
+  const fields = isBox(T.kind) ? [['w','幅','mm'],['h','高さ','mm']] : [['len','長さ','mm'],['ang','角度','°']];
+  const key = T.kind + '|' + fields.map(f => f[0]).join();
+  if(key !== barKey){
+    barKey = key;
+    box.innerHTML = fields.map(([f, lb, u]) => `<label class="mf ${f==='ang'?'ang':''}"><span>${lb}</span><input type="number" id="mf-${f}" data-f="${f}" step="any" inputmode="decimal" aria-label="${lb}（${u}）"><em>${u}</em></label>`).join('');
+    box.querySelectorAll('input').forEach(inp => {
+      inp.addEventListener('input', () => applyBar());
+      inp.addEventListener('keydown', e => {
+        if(e.key==='Enter' && !e.isComposing){ e.preventDefault(); if(barTarget()?.mode==='measure') $('#mKeep').click(); else inp.blur(); }
+        if(e.key==='Escape'){ e.preventDefault(); inp.blur(); }
+        e.stopPropagation();
+      });
+    });
+  }
+  const g = geomRead(T.obj, T.kind, c);
+  box.querySelectorAll('input').forEach(inp => {
+    if(document.activeElement === inp || TK.target === inp) return;
+    const v = g[inp.dataset.f]; inp.value = inp.dataset.f==='ang' ? +v.toFixed(1) : +v.toFixed(1);
+  });
+}
+function applyBar(){
+  const T = barTarget(), c = calib(); if(!T || !c) return;
+  const v = {}; $('#mFields').querySelectorAll('input').forEach(i => v[i.dataset.f] = parseFloat(i.value));
+  if(T.mode==='edit' && S.sizeHistFor !== T.obj){ pushHist(); S.sizeHistFor = T.obj; }
+  geomWrite(T.obj, T.kind, v, c);
+  draw(); placeDimEd();
+}
+// after drawing with a mouse, the first number is ready to type over
+function focusSizeBar(){
+  updateMeasureBar();
+  if(lastPT !== 'mouse') return;
+  const f = $('#mFields').querySelector('input');
+  if(f){ f.focus(); f.select(); }
 }
 $('#mKeep').onclick = () => {
   if(!S.measure) return;
   pushHist(); S.anns.push({type:'dim', a:S.measure.a, b:S.measure.b, color:COLORS[S.color], fs:S.mm.dim/mmpp()});
   S.measure = null; annsChanged();
 };
-$('#mClear').onclick = () => { S.measure = null; updateMeasureBar(); draw(); };
+$('#mClear').onclick = () => {
+  const T = barTarget();
+  if(T && T.mode==='measure') S.measure = null;
+  else { S.lastShape = null; if(S.tool==='select') S.selAnn = -1; }
+  updateMeasureBar(); syncSizeUi(); syncShapeUi(); draw();
+};
 
 /* ---------- text editor ---------- */
 const ted = $('#textEd');
@@ -1236,12 +1416,12 @@ function setTip(t){ $('#tip').textContent = t; }
 function setTipDefault(){
   const t = {
     line: COARSE ? '寸法合わせ：寸法を端から端までなぞる（なぞると自動で「移動」に戻ります）' : '縮尺合わせ：寸法の始点をクリック（ドラッグでも可）・右ドラッグで画面移動',
-    measure: COARSE ? '計測：2点をなぞる／寸法の線や数字をつかんで移動' : '計測：2点をクリックまたはドラッグ／寸法の線や数字をドラッグで移動・端点で長さ調整',
+    measure: COARSE ? '計測：2点をなぞる／下の欄で長さを数字指定（例 5000）' : '計測：2点をクリックまたはドラッグ／寸法の線や数字をドラッグで移動・端点で長さ調整',
     pen: 'ペン：なぞって書き込み' + (S.penOnly ? '（指は画面の移動・拡大）' : ''),
     text: '文字：書き込みたい場所をタップ（文字をタップで修正、ドラッグで移動）',
     erase: '消しゴム：消したい書き込みをタップ、またはなぞる',
     select: '動かす：書き込みをつかんで移動。選んでから色・大きさを変更。ダブルクリックでも修正できます',
-    shape: '図形：ドラッグして描く（円・四角・矢印を上で選択／Shiftで正円・正方形・水平垂直）',
+    shape: '図形：ドラッグして描く。描いた後は下の欄に長さ・角度・幅・高さを数字で入力できます',
     pan: COARSE ? (S.phase==='scale' ? '指で移動・2本指で拡大／「寸法合わせ」を押してから寸法をなぞる' : '指で移動・2本指で拡大／使いたい道具を上から選ぶ') : 'ドラッグで移動・ホイールで拡大縮小'
   };
   setTip(t[S.tool]);
@@ -1256,9 +1436,11 @@ function setTool(t){
   syncShapeUi();
   syncSizeUi();
   $('#orthoBtn').hidden = !['line','measure','shape'].includes(t);
+  $('#optSnap').hidden = !['line','measure','shape'].includes(t);
+  $('#snapStepBox').hidden = S.phase !== 'work';
   $('#penOnlyBtn').hidden = !(COARSE || S.penSeen) || !DRAW_TOOLS.includes(t);
   $('#optBar').hidden = !['line','measure','pen','text','select','shape'].includes(t) && $('#penOnlyBtn').hidden;
-  setTipDefault(); draw();
+  setTipDefault(); draw(); updateMeasureBar();
 }
 document.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool)));
 function syncShapeUi(){
@@ -1268,7 +1450,7 @@ function syncShapeUi(){
   const kind = sel && sel.type==='shape' ? sel.kind : S.shapeKind;
   document.querySelectorAll('#shapeSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v===kind));
   const ob = $('#orthoBtn');
-  ob.textContent = S.tool==='shape' ? (kind==='arrow' ? '水平・垂直に固定' : '正円・正方形に固定') : '水平・垂直に固定';
+  ob.textContent = S.tool==='shape' ? ((kind==='arrow' || kind==='line') ? '水平・垂直に固定' : '正円・正方形に固定') : '水平・垂直に固定';
 }
 segGroup('#shapeSeg', v => {
   const sel = S.tool==='select' ? S.anns[S.selAnn] : null;
@@ -1276,6 +1458,15 @@ segGroup('#shapeSeg', v => {
   else S.shapeKind = v;
   syncShapeUi();
 });
+function syncSnapUi(){
+  $('#snapAngle').setAttribute('aria-pressed', S.snap.angle);
+  $('#snapEnd').setAttribute('aria-pressed', S.snap.end);
+  $('#snapStep').value = String(S.snap.step);
+}
+$('#snapAngle').onclick = () => { S.snap.angle = !S.snap.angle; saveSnap(); syncSnapUi(); };
+$('#snapEnd').onclick = () => { S.snap.end = !S.snap.end; saveSnap(); syncSnapUi(); };
+$('#snapStep').addEventListener('change', e => { S.snap.step = +e.target.value; saveSnap(); });
+syncSnapUi();
 function markStyle(color){
   if(color) document.querySelectorAll('#optColor .sw').forEach(x => x.setAttribute('aria-pressed', x.dataset.c===color));
 }
@@ -1862,6 +2053,7 @@ const TK_LABELS = {ratio:['目標の縮尺 1 /',''], offX:['位置ずらし 横'
 function tkLabelFor(inp){
   if(inp === ted) return ['書き込む文字（「キーボード」でかな入力）',''];
   if(inp.id === 'sizeVal') return [$('#sizeLbl').textContent, 'mm'];
+  if(inp.dataset && inp.dataset.f) return [`${$('#mTitle').textContent}の${inp.dataset.f==='ang' ? '角度（0°=右・90°=上）' : inp.closest('label').querySelector('span').textContent}`, inp.dataset.f==='ang' ? '°' : 'mm'];
   const m = /^real-(\d+)$/.exec(inp.id);
   if(m) return [`${circ(+m[1])} の実寸`,'mm'];
   return TK_LABELS[inp.id] || [inp.getAttribute('aria-label') || '数値を入力',''];
