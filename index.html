@@ -576,7 +576,7 @@ const PAPERS = {A4:[210,297],A3:[297,420],A2:[420,594],A1:[594,841],B4:[257,364]
 const MAXSIDE = 8192, MAXAREA = 15e6;   // iPad Safari refuses canvases above ~16.7M px
 const COLORS = {red:'#d7263d', blue:'#1f6fd1', black:'#1c1c1c', green:'#2c8a3e'};
 function loadSnap(){
-  const d = {angle:true, end:true, step:10};
+  const d = {angle:true, angleScale:false, end:true, step:10};
   try{ return Object.assign(d, JSON.parse(localStorage.getItem('zumen-snap') || '{}')); }catch(_){ return d; }
 }
 function saveSnap(){ try{ localStorage.setItem('zumen-snap', JSON.stringify(S.snap)); }catch(_){} }
@@ -696,6 +696,38 @@ function drawPen(g, s){
   for(let i=1;i<p.length-1;i++){ const mx=(p[i].x+p[i+1].x)/2, my=(p[i].y+p[i+1].y)/2; g.quadraticCurveTo(p[i].x,p[i].y,mx,my); }
   g.lineTo(p[p.length-1].x, p[p.length-1].y); g.stroke(); g.restore();
 }
+// round magnifier above the finger: shows the drawing 3x around the point being placed
+function drawLoupe(c){
+  const L = S.loupe; if(!L || !S.src) return;
+  const v = S.view, Z = 3, R = COARSE ? 64 : 56, P = toScr(L.pt);
+  const W = cv.width/dpr;
+  let cx = P.x - 96, cy = P.y - 96;
+  if(cx - R < 4) cx = P.x + 96;
+  if(cy - R < 4) cy = P.y + 96;
+  cx = Math.min(W - R - 4, cx);
+  const k = v.k*Z, px = n => n/k;
+  ctx.save();
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI*2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.clip();
+  ctx.setTransform(dpr*k,0,0,dpr*k, dpr*(cx - L.pt.x*k), dpr*(cy - L.pt.y*k));
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(S.src, 0, 0);
+  if(S.hi && S.hi.key === hiKey()) ctx.drawImage(S.hi.c, S.hi.x, S.hi.y, S.hi.w, S.hi.h);
+  if(L.a){ ctx.strokeStyle = L.color; ctx.lineWidth = px(1.5); ctx.beginPath(); ctx.moveTo(L.a.x, L.a.y); ctx.lineTo(L.pt.x, L.pt.y); ctx.stroke(); }
+  ctx.restore();
+  ctx.save(); ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.strokeStyle = L.color; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(cx-R, cy); ctx.lineTo(cx-6, cy); ctx.moveTo(cx+6, cy); ctx.lineTo(cx+R, cy);
+  ctx.moveTo(cx, cy-R); ctx.lineTo(cx, cy-6); ctx.moveTo(cx, cy+6); ctx.lineTo(cx, cy+R); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cy, 2.5, 0, Math.PI*2); ctx.fillStyle = L.color; ctx.fill();
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI*2); ctx.lineWidth = 3; ctx.strokeStyle = css('--panel'); ctx.stroke();
+  ctx.lineWidth = 1.5; ctx.strokeStyle = css('--accent'); ctx.stroke();
+  ctx.restore();
+}
+function setLoupe(e, pt, a, color){
+  if(!e || e.pointerType === 'mouse'){ S.loupe = null; return; }
+  S.loupe = {pt, a, color: color || css('--mark')};
+}
 function shapeReadout(sh, c){
   if(!c) return '';
   const k = ratio(), dx = Math.abs(sh.b.x-sh.a.x)*c.sx*k, dy = Math.abs(sh.b.y-sh.a.y)*c.sy*k;
@@ -794,6 +826,7 @@ function paint(){
     const lbl = S.tool==='measure' && c ? fmt(realLen(S.pending,b,c))+' mm' : '';
     drawDim(ctx, S.pending, b, {color:S.tool==='measure'?mark2:mark, label:lbl, px, dashed:true});
   }
+  drawLoupe(c);
   $('#zoomLbl').textContent = Math.round(v.k*100) + '%';
 }
 
@@ -949,6 +982,7 @@ function nearestCand(sp, skip){
   for(const q of snapCands(skip)){ const d = Math.hypot(q.x-sp.x, q.y-sp.y); if(d < bd){ bd = d; best = q; } }
   return best;
 }
+const angleOn = () => S.phase==='scale' ? S.snap.angleScale : S.snap.angle;
 function snapStart(sp){ const q = nearestCand(sp); S.snapMark = q; return q ? {x:q.x, y:q.y} : sp; }
 // where the end of a straight line / box should land
 function smartEnd(a, raw, kind, skip){
@@ -963,7 +997,7 @@ function smartEnd(a, raw, kind, skip){
     return {x:a.x + dx/sx, y:a.y + dy/sy};
   }
   let L = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
-  if(S.snap.angle){ const q45 = Math.PI/4, t = Math.round(ang/q45)*q45; if(Math.abs(t-ang) < 7*Math.PI/180) ang = t; }
+  if(angleOn()){ const q45 = Math.PI/4, t = Math.round(ang/q45)*q45; if(Math.abs(t-ang) < 3*Math.PI/180) ang = t; }
   if(useStep && L > 0) L = Math.max(st, Math.round(L/st)*st);
   return {x:a.x + Math.cos(ang)*L/sx, y:a.y + Math.sin(ang)*L/sy};
 }
@@ -989,7 +1023,7 @@ cv.addEventListener('pointerdown', e => {
   if(pts.size === 2){
     if(drag && drag.type==='draw' && drag.moved) S.pending = null;
     if(drag && drag.type==='pen') S.stroke = null;
-    S.shapeDraft = null;
+    S.shapeDraft = null; S.loupe = null;
     const [p1,p2] = [...pts.values()];
     drag = {type:'pinch', d:Math.hypot(p1.x-p2.x,p1.y-p2.y), cx:(p1.x+p2.x)/2, cy:(p1.y+p2.y)/2};
     draw(); return;
@@ -1077,6 +1111,7 @@ cv.addEventListener('pointermove', e => {
   if(drag.type==='end'){
     const other = drag.line[drag.key==='a'?'b':'a'];
     drag.line[drag.key] = endFor(other, toSrc(p), e.shiftKey||S.ortho, 'line', drag.line);
+    setLoupe(e, drag.line[drag.key], other, drag.kind==='cal' ? css('--mark') : css('--mark2'));
     draw(); if(drag.kind==='cal') updateDerived(); if(drag.kind==='tmp') updateMeasureBar(); return;
   }
   if(drag.type==='grab'){
@@ -1097,15 +1132,19 @@ cv.addEventListener('pointermove', e => {
   }
   if(drag.type==='draw'){
     if(Math.hypot(p.x-drag.sp.x, p.y-drag.sp.y) > 6 && !S.pending){ drag.moved = true; S.pending = drag.start; }
+    if(S.pending) setLoupe(e, endFor(S.pending, S.hover, e.shiftKey||S.ortho, 'line'), S.pending, S.tool==='measure' ? css('--mark2') : css('--mark'));
+    else setLoupe(e, drag.start);
     draw(); return;
   }
   if(drag.type==='shape'){
-    S.shapeDraft.b = endFor(S.shapeDraft.a, toSrc(p), e.shiftKey||S.ortho, S.shapeDraft.kind); draw(); return;
+    S.shapeDraft.b = endFor(S.shapeDraft.a, toSrc(p), e.shiftKey||S.ortho, S.shapeDraft.kind);
+    setLoupe(e, S.shapeDraft.b, null, S.shapeDraft.color); draw(); return;
   }
   if(drag.type==='shapeEnd'){
     if(!drag.pushed){ pushHist(); drag.pushed = true; }
     const other = drag.sh[drag.key==='a' ? 'b' : 'a'];
     drag.sh[drag.key] = endFor(other, toSrc(p), e.shiftKey||S.ortho, drag.sh.kind || 'line', drag.sh);
+    setLoupe(e, drag.sh[drag.key], null, drag.sh.color);
     cv.style.cursor = 'grabbing'; draw(); return;
   }
   if(drag.type==='pen'){
@@ -1123,6 +1162,7 @@ cv.addEventListener('pointermove', e => {
 function endPointer(e){
   const p = local(e);
   pts.delete(e.pointerId);
+  S.loupe = null;
   if(!drag) return;
   if(drag.type==='pinch'){ if(pts.size===0) drag=null; return; }
   if(drag.type==='draw'){
@@ -1158,7 +1198,7 @@ function endPointer(e){
   drag = null; draw();
 }
 cv.addEventListener('pointerup', endPointer);
-cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); if(drag && drag.type==='pen') S.stroke=null; S.shapeDraft = null; drag=null; draw(); });
+cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); S.loupe = null; if(drag && drag.type==='pen') S.stroke=null; S.shapeDraft = null; drag=null; draw(); });
 cv.addEventListener('contextmenu', e => e.preventDefault());
 // a tap on the drawing must not steal focus from the field the tenkey is typing into
 cv.addEventListener('mousedown', e => e.preventDefault());
@@ -1415,7 +1455,7 @@ ted.addEventListener('pointerdown', e => {
 function setTip(t){ $('#tip').textContent = t; }
 function setTipDefault(){
   const t = {
-    line: COARSE ? '寸法合わせ：寸法を端から端までなぞる（なぞると自動で「移動」に戻ります）' : '縮尺合わせ：寸法の始点をクリック（ドラッグでも可）・右ドラッグで画面移動',
+    line: COARSE ? '寸法合わせ：寸法を端から端までなぞる。指の上に拡大鏡が出るので端に合わせて離す' : '縮尺合わせ：寸法の始点をクリック（ドラッグでも可）・右ドラッグで画面移動',
     measure: COARSE ? '計測：2点をなぞる／下の欄で長さを数字指定（例 5000）' : '計測：2点をクリックまたはドラッグ／寸法の線や数字をドラッグで移動・端点で長さ調整',
     pen: 'ペン：なぞって書き込み' + (S.penOnly ? '（指は画面の移動・拡大）' : ''),
     text: '文字：書き込みたい場所をタップ（文字をタップで修正、ドラッグで移動）',
@@ -1437,6 +1477,7 @@ function setTool(t){
   syncSizeUi();
   $('#orthoBtn').hidden = !['line','measure','shape'].includes(t);
   $('#optSnap').hidden = !['line','measure','shape'].includes(t);
+  syncSnapUi();
   $('#snapStepBox').hidden = S.phase !== 'work';
   $('#penOnlyBtn').hidden = !(COARSE || S.penSeen) || !DRAW_TOOLS.includes(t);
   $('#optBar').hidden = !['line','measure','pen','text','select','shape'].includes(t) && $('#penOnlyBtn').hidden;
@@ -1459,11 +1500,14 @@ segGroup('#shapeSeg', v => {
   syncShapeUi();
 });
 function syncSnapUi(){
-  $('#snapAngle').setAttribute('aria-pressed', S.snap.angle);
+  $('#snapAngle').setAttribute('aria-pressed', angleOn());
   $('#snapEnd').setAttribute('aria-pressed', S.snap.end);
   $('#snapStep').value = String(S.snap.step);
 }
-$('#snapAngle').onclick = () => { S.snap.angle = !S.snap.angle; saveSnap(); syncSnapUi(); };
+$('#snapAngle').onclick = () => {
+  if(S.phase==='scale') S.snap.angleScale = !S.snap.angleScale; else S.snap.angle = !S.snap.angle;
+  saveSnap(); syncSnapUi();
+};
 $('#snapEnd').onclick = () => { S.snap.end = !S.snap.end; saveSnap(); syncSnapUi(); };
 $('#snapStep').addEventListener('change', e => { S.snap.step = +e.target.value; saveSnap(); });
 syncSnapUi();
