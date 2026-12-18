@@ -1023,7 +1023,8 @@ cv.addEventListener('pointerdown', e => {
   if(pts.size === 2){
     if(drag && drag.type==='draw' && drag.moved) S.pending = null;
     if(drag && drag.type==='pen') S.stroke = null;
-    S.shapeDraft = null; S.loupe = null;
+    if(!S.shapeArmed) S.shapeDraft = null;
+    S.loupe = null;
     const [p1,p2] = [...pts.values()];
     drag = {type:'pinch', d:Math.hypot(p1.x-p2.x,p1.y-p2.y), cx:(p1.x+p2.x)/2, cy:(p1.y+p2.y)/2};
     draw(); return;
@@ -1041,6 +1042,9 @@ cv.addEventListener('pointerdown', e => {
   }
   if(e.button !== 0) return;
   const sp = toSrc(p);
+  if((S.tool==='line' || S.tool==='measure') && S.pending){
+    drag = {type:'draw2', sp:p}; draw(); return;
+  }
   if(S.tool==='line' || S.tool==='measure'){
     const h = hitEnd(p);
     if(h){ if(h.kind==='ann') pushHist(); drag = {type:'end', ...h}; if(h.kind==='cal'){ S.sel=h.idx; renderList(); } return; }
@@ -1049,6 +1053,10 @@ cv.addEventListener('pointerdown', e => {
       if(m){ drag = {type:'move', ...m, s0:sp, a0:{...m.line.a}, b0:{...m.line.b}, pushed:false}; return; }
     }
     drag = {type:'draw', start:snapStart(sp), sp:p, moved:false}; return;
+  }
+  if(S.tool==='shape' && S.shapeArmed && S.shapeDraft){
+    S.shapeDraft.b = endFor(S.shapeDraft.a, sp, e.shiftKey||S.ortho, S.shapeDraft.kind);
+    drag = {type:'shape', sp:p, armed:true}; draw(); return;
   }
   if(S.tool==='shape'){
     const a0 = snapStart(sp);
@@ -1097,7 +1105,8 @@ cv.addEventListener('pointermove', e => {
       : S.tool==='select' ? (hitAnn(S.hover)>=0 ? 'grab' : 'default')
       : (S.tool==='text' && hitAnn(S.hover)>=0 && S.anns[hitAnn(S.hover)].type==='text') ? 'move'
       : hitEnd(p) ? 'move' : (S.tool==='measure' && hitDimBody(p)) ? 'grab' : (S.tool==='text' ? 'text' : 'crosshair');
-    if(S.pending) draw();
+    if(S.shapeArmed && S.shapeDraft) S.shapeDraft.b = endFor(S.shapeDraft.a, S.hover, e.shiftKey||S.ortho, S.shapeDraft.kind);
+    if(S.pending || S.shapeArmed) draw();
     return;
   }
   if(drag.type==='pinch'){
@@ -1129,6 +1138,10 @@ cv.addEventListener('pointermove', e => {
     if(!drag.pushed && Math.hypot(dx,dy)*S.view.k > 2){ if(drag.kind==='ann') pushHist(); drag.pushed = true; }
     drag.line.a = {x:drag.a0.x+dx, y:drag.a0.y+dy}; drag.line.b = {x:drag.b0.x+dx, y:drag.b0.y+dy};
     cv.style.cursor = 'grabbing'; draw(); return;
+  }
+  if(drag.type==='draw2'){
+    setLoupe(e, endFor(S.pending, S.hover, e.shiftKey||S.ortho, 'line'), S.pending, S.tool==='measure' ? css('--mark2') : css('--mark'));
+    draw(); return;
   }
   if(drag.type==='draw'){
     if(Math.hypot(p.x-drag.sp.x, p.y-drag.sp.y) > 6 && !S.pending){ drag.moved = true; S.pending = drag.start; }
@@ -1168,15 +1181,21 @@ function endPointer(e){
   if(drag.type==='draw'){
     const b = toSrc(p), snapOn = e.shiftKey||S.ortho;
     if(drag.moved || S.pending){ finish(S.pending, endFor(S.pending, b, snapOn, 'line')); S.snapMark = null; }
-    else if(e.pointerType === 'mouse'){ S.pending = drag.start; setTip('終点をクリック（Escで取り消し）'); }
+    else { S.pending = drag.start; setTip(nextPointTip()); }
+  }
+  if(drag.type==='draw2' && S.pending){
+    finish(S.pending, endFor(S.pending, toSrc(p), e.shiftKey||S.ortho, 'line')); S.snapMark = null;
   }
   if(drag.type==='pen' && S.stroke){
     const st = S.stroke; pushHist(); S.anns.push(st); S.stroke = null;
     S.lastDot = st.pts.length === 1 ? {ann:st, t:performance.now()} : null;
     annsChanged();
   }
+  if(drag.type==='shape' && S.shapeDraft && !drag.armed && Math.hypot(p.x-drag.sp.x, p.y-drag.sp.y) <= 6){
+    S.shapeArmed = true; S.snapMark = null; setTip(nextPointTip()); drag = null; draw(); return;   // wait for the end point
+  }
   if(drag.type==='shape' && S.shapeDraft){
-    const d = S.shapeDraft; S.shapeDraft = null;
+    const d = S.shapeDraft; S.shapeDraft = null; S.shapeArmed = false;
     S.snapMark = null;
     if(Math.hypot(d.b.x-d.a.x, d.b.y-d.a.y)*S.view.k > 8){
       pushHist(); S.anns.push(d); S.lastShape = d; S.sizeHistFor = d;
@@ -1198,7 +1217,7 @@ function endPointer(e){
   drag = null; draw();
 }
 cv.addEventListener('pointerup', endPointer);
-cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); S.loupe = null; if(drag && drag.type==='pen') S.stroke=null; S.shapeDraft = null; drag=null; draw(); });
+cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); S.loupe = null; if(drag && drag.type==='pen') S.stroke=null; if(!S.shapeArmed) S.shapeDraft = null; drag=null; draw(); });
 cv.addEventListener('contextmenu', e => e.preventDefault());
 // a tap on the drawing must not steal focus from the field the tenkey is typing into
 cv.addEventListener('mousedown', e => e.preventDefault());
@@ -1233,7 +1252,7 @@ function editAt(p){
   if(S.lastDot && performance.now() - S.lastDot.t < 600 && S.anns[S.anns.length-1] === S.lastDot.ann){
     S.anns.pop(); S.hist.pop(); S.lastDot = null;
   }
-  S.pending = null; S.shapeDraft = null; S.stroke = null;
+  S.pending = null; S.shapeDraft = null; S.shapeArmed = false; S.stroke = null;
   const i = hitAnn(sp);
   if(i < 0){ annsChanged(); return false; }
   const a = S.anns[i];
@@ -1452,16 +1471,21 @@ ted.addEventListener('pointerdown', e => {
 });
 
 /* ---------- tools / keyboard ---------- */
+function nextPointTip(){
+  return lastPT === 'mouse'
+    ? '終点をクリック（その間も 右ドラッグ・Space+ドラッグ・ホイールで画面を移動／拡大できます。Escで取り消し）'
+    : '終点をタップ（その間も 2本指で画面を移動・拡大できます）';
+}
 function setTip(t){ $('#tip').textContent = t; }
 function setTipDefault(){
   const t = {
-    line: COARSE ? '寸法合わせ：寸法を端から端までなぞる。指の上に拡大鏡が出るので端に合わせて離す' : '縮尺合わせ：寸法の始点をクリック（ドラッグでも可）・右ドラッグで画面移動',
-    measure: COARSE ? '計測：2点をなぞる／下の欄で長さを数字指定（例 5000）' : '計測：2点をクリックまたはドラッグ／寸法の線や数字をドラッグで移動・端点で長さ調整',
+    line: COARSE ? '寸法合わせ：始点をタップ→終点をタップ（なぞっても可）。2本指で画面移動' : '寸法合わせ：始点をクリック→終点をクリック（ドラッグでも可）。右ドラッグで画面移動',
+    measure: COARSE ? '計測：始点をタップ→終点をタップ（なぞっても可）／下の欄で長さを数字指定' : '計測：始点をクリック→終点をクリック（ドラッグでも可）／下の欄で長さを数字指定',
     pen: 'ペン：なぞって書き込み' + (S.penOnly ? '（指は画面の移動・拡大）' : ''),
     text: '文字：書き込みたい場所をタップ（文字をタップで修正、ドラッグで移動）',
     erase: '消しゴム：消したい書き込みをタップ、またはなぞる',
     select: '動かす：書き込みをつかんで移動。選んでから色・大きさを変更。ダブルクリックでも修正できます',
-    shape: '図形：ドラッグして描く。描いた後は下の欄に長さ・角度・幅・高さを数字で入力できます',
+    shape: '図形：始点をクリック→終点をクリック（ドラッグでも可）。描いた後は下の欄で寸法を数字入力',
     pan: COARSE ? (S.phase==='scale' ? '指で移動・2本指で拡大／「寸法合わせ」を押してから寸法をなぞる' : '指で移動・2本指で拡大／使いたい道具を上から選ぶ') : 'ドラッグで移動・ホイールで拡大縮小'
   };
   setTip(t[S.tool]);
@@ -1470,7 +1494,7 @@ const PHASE_TOOLS = {scale:['line','pan'], work:['measure','pen','text','erase',
 function setTool(t){
   if(PHASE_TOOLS[S.phase] && !PHASE_TOOLS[S.phase].includes(t)) return;
   commitText();
-  S.tool = t; S.pending = null;
+  S.tool = t; S.pending = null; S.shapeDraft = null; S.shapeArmed = false;
   document.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool===t));
   $('#optColor').hidden = !['measure','pen','text','select','shape'].includes(t);
   syncShapeUi();
@@ -1607,7 +1631,7 @@ window.addEventListener('keydown', e => {
   if((e.metaKey||e.ctrlKey) && (e.key==='y'||e.key==='Y')){ e.preventDefault(); redo(); return; }
   if(e.key==='PageDown'){ e.preventDefault(); gotoPage(S.page+1); return; }
   if(e.key==='PageUp'){ e.preventDefault(); gotoPage(S.page-1); return; }
-  if(e.key==='Escape'){ S.pending=null; setTipDefault(); draw(); }
+  if(e.key==='Escape'){ S.pending=null; S.shapeDraft=null; S.shapeArmed=false; setTipDefault(); draw(); }
   if(e.key==='Delete'||e.key==='Backspace'){
     if(S.tool==='measure' && S.measure){ S.measure=null; updateMeasureBar(); draw(); }
     else if(S.tool==='line' && S.sel>=0){ S.lines.splice(S.sel,1); S.sel=-1; renderList(); draw(); }
