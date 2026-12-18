@@ -129,7 +129,7 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:13px}
 .tb.opts select{min-height:34px;width:auto;padding:4px 6px}
 .snapstep{display:flex;align-items:center;gap:5px}
 .snapmark{position:absolute;z-index:4;pointer-events:none;font-size:11px;font-weight:700;color:var(--accent-ink);background:var(--accent);border-radius:4px;padding:1px 5px;transform:translate(10px,-24px)}
-.stage .texted{position:absolute;z-index:4;width:auto;min-width:160px;max-width:70%;font:700 16px var(--f-body);padding:4px 8px;border:2px solid var(--accent);border-radius:6px;background:var(--panel)}
+.stage .texted{position:absolute;z-index:4;width:auto;min-width:160px;max-width:70%;font:700 16px var(--f-body);line-height:1.25;padding:4px 8px;border:2px solid var(--accent);border-radius:6px;background:var(--panel);resize:none;overflow:hidden;white-space:pre}
 .busy{position:absolute;inset:0;display:grid;place-items:center;z-index:6;background:color-mix(in srgb,var(--desk) 60%,transparent);font-weight:700}
 .dropmask{position:fixed;inset:0;z-index:20;display:grid;place-items:center;pointer-events:none;
   padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
@@ -205,7 +205,7 @@ button,a,input,select,.bigdrop{touch-action:manipulation;-webkit-tap-highlight-c
 .tk-head{display:flex;flex-direction:column;gap:4px}
 .tk-label{font-size:12.5px;color:var(--muted)}
 .tk-disp{display:flex;align-items:baseline;justify-content:flex-end;gap:6px;background:var(--bg);border:1px solid var(--rule);border-radius:10px;padding:8px 12px;min-height:52px}
-.tk-disp output{font-size:28px;font-weight:600;color:var(--ink);word-break:break-all;text-align:right}
+.tk-disp output{font-size:28px;font-weight:600;color:var(--ink);word-break:break-all;text-align:right;white-space:pre-wrap}
 .tk-disp output:empty::before{content:"0";color:var(--muted);opacity:.5}
 .tk-unit{font-size:14px;color:var(--muted)}
 .tk-grid{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:58px;gap:8px}
@@ -544,7 +544,7 @@ input.tk-active{outline:2px solid var(--accent);outline-offset:1px}
       <span>mm</span>
       <button type="button" class="primary" id="dimEdOk">確定</button>
     </div>
-    <input type="text" class="texted" id="textEd" hidden enterkeyhint="done" aria-label="書き込む文字">
+    <textarea class="texted" id="textEd" hidden rows="1" wrap="off" spellcheck="false" aria-label="書き込む文字（Enterで改行、⌘/Ctrl+Enterまたは外側クリックで確定）"></textarea>
     <div class="status"><span id="tip">寸法の始点をクリック</span><span class="num" id="zoomLbl">100%</span></div>
     <div class="busy" id="busy" hidden>読み込み中…</div>
   </div>
@@ -557,7 +557,7 @@ input.tk-active{outline:2px solid var(--accent);outline-offset:1px}
   <div class="tk-extra" id="tkExtra">
     <button type="button" data-k="-">-</button><button type="button" data-k="×">×</button><button type="button" data-k="φ">φ</button>
     <button type="button" data-k="@">@</button><button type="button" data-k="R">R</button><button type="button" data-k="mm">mm</button>
-    <button type="button" data-k="(">(</button><button type="button" data-k=")">)</button><button type="button" data-k=" ">空白</button>
+    <button type="button" data-k="(">(</button><button type="button" data-k=")">)</button><button type="button" data-k=" ">空白</button><button type="button" data-k="nl">改行</button>
     <button type="button" class="tk-kbd" data-k="kbd">キーボード（かな）</button>
   </div>
   <div class="tk-grid">
@@ -761,7 +761,12 @@ function drawShape(g, sh){
 function drawText(g, t){
   g.save(); g.font = `700 ${t.size}px ${FONT()}`; g.textBaseline='top'; g.textAlign='left';
   g.lineJoin='round'; g.lineWidth = t.size*0.24; g.strokeStyle='rgba(255,255,255,.92)';
-  g.strokeText(t.text, t.p.x, t.p.y); g.fillStyle = t.color; g.fillText(t.text, t.p.x, t.p.y); g.restore();
+  g.fillStyle = t.color;
+  String(t.text).split('\n').forEach((ln, i) => {
+    const y = t.p.y + i*t.size*1.25;
+    g.strokeText(ln, t.p.x, y); g.fillText(ln, t.p.x, y);
+  });
+  g.restore();
 }
 function renderAnns(g, px, c, handles, skip){
   S.anns.forEach((a,i) => {
@@ -871,7 +876,11 @@ function segDist(p,a,b){
   return Math.hypot(p.x-(a.x+t*dx), p.y-(a.y+t*dy));
 }
 const mctx = document.createElement('canvas').getContext('2d');
-function textBox(t){ mctx.font = `700 ${t.size}px ${FONT()}`; return {x:t.p.x, y:t.p.y, w:mctx.measureText(t.text).width, h:t.size*1.2}; }
+function textBox(t){
+  mctx.font = `700 ${t.size}px ${FONT()}`;
+  const lines = String(t.text).split('\n');
+  return {x:t.p.x, y:t.p.y, w:Math.max(...lines.map(l => mctx.measureText(l).width)), h:t.size*(1.25*(lines.length-1) + 1.2)};
+}
 function shapeDist(p, sh){
   const {a, b} = sh;
   if(sh.kind==='arrow' || sh.kind==='line') return segDist(p, a, b);
@@ -1436,7 +1445,9 @@ function placeTextEd(){
 }
 function sizeTextEd(){
   mctx.font = `700 ${parseFloat(ted.style.fontSize)||16}px ${FONT()}`;
-  ted.style.width = Math.max(160, mctx.measureText(ted.value || '').width + 40) + 'px';
+  const lines = (ted.value || '').split('\n'), fs = parseFloat(ted.style.fontSize) || 16;
+  ted.style.width = Math.max(160, ...lines.map(l => mctx.measureText(l).width + 40)) + 'px';
+  ted.style.height = (lines.length*fs*1.25 + 14) + 'px';
 }
 ted.addEventListener('input', sizeTextEd);
 function commitText(cancel){
@@ -1457,7 +1468,7 @@ function commitText(cancel){
   S.editing = undefined; S.textAt = null; annsChanged();
 }
 ted.addEventListener('keydown', e => {
-  if(e.key==='Enter' && !e.isComposing){ e.preventDefault(); commitText(); }
+  if(e.key==='Enter' && !e.isComposing && (e.metaKey || e.ctrlKey)){ e.preventDefault(); commitText(); }
   if(e.key==='Escape'){ commitText(true); }
 });
 ted.addEventListener('blur', () => { if(!TK.switching) commitText(); });
@@ -1482,7 +1493,7 @@ function setTipDefault(){
     line: COARSE ? '寸法合わせ：始点をタップ→終点をタップ（なぞっても可）。2本指で画面移動' : '寸法合わせ：始点をクリック→終点をクリック（ドラッグでも可）。右ドラッグで画面移動',
     measure: COARSE ? '計測：始点をタップ→終点をタップ（なぞっても可）／下の欄で長さを数字指定' : '計測：始点をクリック→終点をクリック（ドラッグでも可）／下の欄で長さを数字指定',
     pen: 'ペン：なぞって書き込み' + (S.penOnly ? '（指は画面の移動・拡大）' : ''),
-    text: '文字：書き込みたい場所をタップ（文字をタップで修正、ドラッグで移動）',
+    text: '文字：書き込みたい場所をタップ。Enterで改行、⌘/Ctrl+Enterか外側をクリックで確定（文字をタップで修正、ドラッグで移動）',
     erase: '消しゴム：消したい書き込みをタップ、またはなぞる',
     select: '動かす：書き込みをつかんで移動。選んでから色・大きさを変更。ダブルクリックでも修正できます',
     shape: '図形：始点をクリック→終点をクリック（ドラッグでも可）。描いた後は下の欄で寸法を数字入力',
@@ -2164,6 +2175,7 @@ function tkKey(k){
     return;
   }
   if(k === 'kbd'){ tkClose(); t.inputMode = 'text'; t.focus(); return; }
+  if(k === 'nl'){ if(TK.mode==='text'){ TK.buf += '\n'; tkApply(); sizeTextEd(); } return; }
   if(k === 'bs') TK.buf = TK.buf.slice(0, -1);
   else if(k === 'clr') TK.buf = '';
   else if(TK.mode==='number'){
