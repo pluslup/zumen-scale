@@ -803,7 +803,8 @@ function drawText(g, t){
   g.translate(t.p.x, t.p.y); if(t.rot) g.rotate(-t.rot*Math.PI/180);   // angle: 0° = left to right, 90° = bottom to top
   String(t.text).split('\n').forEach((ln, i) => {
     const y = i*t.size*1.25;
-    g.strokeText(ln, 0, y); g.fillText(ln, 0, y);
+    if(!S.noHalo) g.strokeText(ln, 0, y);
+    g.fillText(ln, 0, y);
   });
   g.restore();
 }
@@ -2254,11 +2255,17 @@ async function makePdf(c, withA){
     if(rc !== S.src) rc.width = rc.height = 0;
     page.drawImage(img, {x:x*PT, y:(P.ph-y-H)*PT, width:W*PT, height:H*PT});
   } else if(withA){
-    const oc = document.createElement('canvas'); oc.width = S.src.width; oc.height = S.src.height;
-    renderAnns(oc.getContext('2d'), exportPx(c), c, false);
+    // writing goes on an opaque white sheet laid over the drawing with "multiply":
+    // white leaves the drawing untouched, so there are no grey fringes from transparent edges
+    const dpi = 400, want = W/25.4*dpi, maxF = Math.sqrt(15e6/(S.src.width*S.src.height));
+    const f = Math.max(1, Math.min(want/S.src.width, maxF));
+    const oc = document.createElement('canvas'); oc.width = Math.round(S.src.width*f); oc.height = Math.round(S.src.height*f);
+    const og = oc.getContext('2d'); og.fillStyle = '#fff'; og.fillRect(0, 0, oc.width, oc.height);
+    og.setTransform(f, 0, 0, f, 0, 0);
+    S.noHalo = true; try{ renderAnns(og, exportPx(c), c, false); } finally { S.noHalo = false; }
     const ov = await doc.embedPng(dataUrlBytes(oc.toDataURL('image/png')));
     oc.width = oc.height = 0;
-    page.drawImage(ov, {x:x*PT, y:(P.ph-y-H)*PT, width:W*PT, height:H*PT});
+    page.drawImage(ov, {x:x*PT, y:(P.ph-y-H)*PT, width:W*PT, height:H*PT, blendMode:window.PDFLib.BlendMode.Multiply});
   }
   S.lastVector = vector;
   const ln = (x1,y1,x2,y2) => page.drawLine({start:{x:x1*PT,y:(P.ph-y1)*PT}, end:{x:x2*PT,y:(P.ph-y2)*PT}, thickness:0.35*PT, color:rgb(0,0,0)});
