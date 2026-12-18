@@ -154,7 +154,20 @@ header{align-items:center}
 .steps li.cur .n{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .steps li.done button{color:var(--ink)}
 .steps li.done .n{background:var(--ink);border-color:var(--ink);color:var(--panel)}
-.start{flex:1;display:grid;place-items:center;padding-block:32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.projects{margin-top:10px;text-align:left;display:flex;flex-direction:column;gap:8px}
+.projhead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.projhead h3{margin:0;font-size:15px}
+.projlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.proj{display:flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:6px}
+.projopen{flex:1;display:flex;align-items:center;gap:12px;border:0;background:transparent;text-align:left;padding:4px;min-width:0}
+.projopen img,.nothumb{width:84px;height:60px;object-fit:cover;border-radius:6px;border:1px solid var(--rule);background:#fff;flex:none}
+.projtxt{display:flex;flex-direction:column;min-width:0}
+.projtxt b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.projtxt small{color:var(--muted);font-size:12px}
+.projempty{color:var(--muted);font-size:13px;padding:12px;border:1px dashed var(--rule);border-radius:10px}
+.projchip{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}
+#saveStat.bad{color:var(--bad)}
+.start{flex:1;display:grid;place-items:start center;overflow-y:auto;padding-block:32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .startbox{width:100%;max-width:640px;display:flex;flex-direction:column;gap:14px;text-align:center}
 .startbox h2{margin:0;font-size:22px;font-weight:700;text-wrap:balance}
 .bigdrop{border:2px dashed var(--rule);border-radius:16px;background:var(--panel);padding:44px 20px;display:flex;flex-direction:column;align-items:center;gap:10px;cursor:pointer;transition:border-color .15s,background .15s}
@@ -234,6 +247,8 @@ input.tk-active{outline:2px solid var(--accent);outline-offset:1px}
     box-shadow:0 -8px 30px rgba(0,0,0,.18);padding-left:max(16px,env(safe-area-inset-left,0px))}
   .grabber{display:block;width:40px;height:5px;border-radius:3px;background:var(--rule);position:absolute;left:50%;top:5px;transform:translateX(-50%)}
 }
+.projchip-hide{}
+@media (max-width:600px){ .projchip{display:none} }
 .fab{position:absolute;right:max(12px,env(safe-area-inset-right,0px));bottom:52px;z-index:3;box-shadow:0 4px 14px rgba(0,0,0,.25);font-size:15px}
 .tb .ratiochip{min-width:72px}
 .tb .ratiochip b{font-family:var(--f-num);font-size:16px;line-height:22px}
@@ -326,6 +341,7 @@ input.tk-active{outline:2px solid var(--accent);outline-offset:1px}
     <li data-p="scale"><button type="button" id="stepScale"><span class="n">2</span>縮尺調整</button></li>
     <li data-p="work"><button type="button" id="stepWork"><span class="n">3</span>確認・書き込み</button></li>
   </ol>
+  <span class="projchip ph-app" id="projChip" title="案件名（パネルで変更できます）"></span>
   <span class="hspace"></span>
   <span class="badge" id="offlineBadge" hidden></span>
   <button type="button" class="ghost ph-app" id="newFileBtn">別の図面を開く</button>
@@ -342,6 +358,12 @@ input.tk-active{outline:2px solid var(--accent);outline-offset:1px}
     </div>
     <p class="hint">JPG・PNG の図面も読み込めます。図面はこの端末の中だけで扱われ、外部に送信されません。</p>
     <div id="loadMsg"></div>
+    <section class="projects" aria-label="保存した案件">
+      <div class="projhead"><h3>保存した案件</h3><button type="button" id="importBtn">案件ファイルを開く</button></div>
+      <ul class="projlist" id="projList"></ul>
+      <p class="hint">案件はこの端末のブラウザに自動で保存されます。別の端末で続きをするときは、パネルの「案件ファイルに書き出す」で書き出したファイルをここで開きます。</p>
+    </section>
+    <input id="projFile" type="file" accept=".json,application/json" hidden>
   </div>
   <input id="file" type="file" accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png" hidden>
 </main>
@@ -358,6 +380,15 @@ input.tk-active{outline:2px solid var(--accent);outline-offset:1px}
       </div>
       <div id="appMsg" class="stack"></div>
     </div>
+
+    <section class="step" id="projSec">
+      <h2>案件</h2>
+      <div class="field"><label for="projNameIn">案件名</label><input type="text" id="projNameIn" maxlength="80" placeholder="例 ○○様邸 1F"></div>
+      <p class="hint" id="saveStat">変更は自動で保存されます。</p>
+      <div class="row"><button type="button" id="projExport">案件ファイルに書き出す</button></div>
+      <p class="hint">書き出したファイル（.zumen.json）を別の端末の最初の画面で開くと、図面・縮尺・書き込みをそのまま引き継げます。</p>
+      <div id="projMsg"></div>
+    </section>
 
     <section class="step ph-scale">
       <h2>縮尺を合わせる</h2>
@@ -1837,6 +1868,8 @@ window.addEventListener('dragleave', e => { if(!hasFiles(e)) return; dragDepth =
 window.addEventListener('drop', e => {
   if(!hasFiles(e)) return; e.preventDefault(); dragDepth = 0; showMask(false);
   const files = [...e.dataTransfer.files];
+  const pj = files.find(x => /\.json$/i.test(x.name));
+  if(pj){ importProject(pj); return; }
   const f = files.find(okType) || files[0];
   if(f) load(f);
 });
@@ -1865,7 +1898,7 @@ async function load(file){
   if(!okType(file)){ msgBox().innerHTML = note(`「${esc(file.name)}」は読み込めません。PDF・JPG・PNG のファイルを選んでください。`,'bad'); return; }
   $('#busy').hidden = false;
   try{
-    S.name = file.name.replace(/\.[^.]+$/,''); S.sample = false;
+    S.name = file.name.replace(/\.[^.]+$/,''); S.sample = false; S.srcFile = file;
     resetWork(); S.pageState = {};
     if(file.type==='application/pdf' || /\.pdf$/i.test(file.name)){
       const pdfjsLib = await getPdfjs();
@@ -1901,11 +1934,171 @@ async function load(file){
     syncPageUi();
     if(S.kind==='pdf' && S.pdf.numPages > 1)
       $('#appMsg').innerHTML = note(`このPDFは ${S.pdf.numPages} ページあります。図面の上の ◀ ▶ でページを切り替えられます。`);
-    updateBadge(); renderList(); setPhase('scale');
+    updateBadge(); renderList();
+    await afterLoad(file);
   }catch(err){
+    S.restoring = null;
     msgBox().innerHTML = note(esc(err.message||'読み込みに失敗しました。') + ' ファイルが壊れていないか確認してください。','bad');
   }finally{ $('#busy').hidden = true; }
 }
+/* ---------- projects: kept in this browser (IndexedDB), movable as a .zumen.json file ---------- */
+const DB = (() => { let p = null; return () => p || (p = new Promise((res, rej) => {
+  try{
+    const r = indexedDB.open('zumen-scale', 1);
+    r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('projects', {keyPath:'id'}); d.createObjectStore('files'); };
+    r.onsuccess = () => res(r.result); r.onerror = () => { p = null; rej(r.error); };
+  }catch(e){ p = null; rej(e); }
+})); })();
+async function idb(store, mode, fn){
+  const d = await DB();
+  return new Promise((res, rej) => {
+    const tx = d.transaction(store, mode), rq = fn(tx.objectStore(store));
+    let out; if(rq) rq.onsuccess = () => { out = rq.result; };
+    tx.oncomplete = () => res(out); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error);
+  });
+}
+const newId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const fmtDate = t => new Date(t).toLocaleString('ja-JP', {year:'numeric', month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit'});
+function u8ToB64(u8){ let s = ''; for(let i=0;i<u8.length;i+=0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i+0x8000)); return btoa(s); }
+function b64ToU8(b){ const s = atob(b), u = new Uint8Array(s.length); for(let i=0;i<s.length;i++) u[i] = s.charCodeAt(i); return u; }
+function makeThumb(){
+  if(!S.src) return '';
+  const w = 220, h = Math.max(1, Math.round(S.src.height*w/S.src.width)), c = document.createElement('canvas');
+  c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0,0,w,h); g.drawImage(S.src, 0, 0, w, h);
+  return c.toDataURL('image/jpeg', 0.7);
+}
+function projState(){
+  const pages = {}, cur = S.kind==='pdf' ? S.page : 1;
+  Object.keys(S.pageState || {}).forEach(k => { const st = S.pageState[k]; pages[k] = {lines:st.lines||[], anns:st.anns||[], rot:st.rot||0}; });
+  pages[cur] = {lines:S.lines, anns:S.anns, rot:S.rot||0};
+  const c = calib();
+  let inherit = S.inherit || null;
+  if(c && !c.asIs && !c.inherited && S.kind==='pdf') inherit = {x:c.sx*S.srcScale, y:c.sy*S.srcScale, page:cur};
+  return {ratio:ratio(), mode:S.mode, asIs:!!S.asIs, inherit, dpi:S.kind==='image' ? (+$('#dpi').value || 0) : 0,
+    page:cur, pages, numPages:S.pdf ? S.pdf.numPages : 1, calibrated:!!c};
+}
+function setSaveStat(t, bad){ const el = $('#saveStat'); el.textContent = t; el.classList.toggle('bad', !!bad); S.saveFailed = !!bad; }
+function syncProjUi(){
+  const nm = S.projName || '';
+  if(document.activeElement !== $('#projNameIn')) $('#projNameIn').value = nm;
+  $('#projChip').textContent = nm ? '案件：' + nm : '';
+}
+async function saveNow(){
+  if(!S.projId || S.phase==='start' || pageBusy || !S.src) return;
+  const st = projState(), js = JSON.stringify(st) + '|' + (S.projName || '');
+  if(js === S.lastSaved) return;
+  const meta = {id:S.projId, name:S.projName || S.name || '無題', created:S.projCreated || Date.now(), updated:Date.now(),
+    fileName:S.srcFile ? S.srcFile.name : '', thumb:S.projThumb || '', state:st};
+  try{
+    await idb('projects', 'readwrite', s => s.put(meta));
+    S.lastSaved = js; setSaveStat('保存済み（' + new Date().toLocaleTimeString('ja-JP', {hour:'2-digit', minute:'2-digit'}) + '）');
+  }catch(e){ setSaveStat('この端末に保存できませんでした。「案件ファイルに書き出す」で保存してください。', true); }
+}
+setInterval(saveNow, 1500);
+document.addEventListener('visibilitychange', () => { if(document.hidden) saveNow(); });
+window.addEventListener('pagehide', () => { saveNow(); });
+async function createProject(file){
+  S.projId = newId(); S.projName = S.name; S.projCreated = Date.now(); S.lastSaved = ''; S.projThumb = makeThumb();
+  syncProjUi();
+  try{
+    const bytes = await file.arrayBuffer();
+    await idb('files', 'readwrite', s => s.put({bytes, type:file.type || (/\.pdf$/i.test(file.name) ? 'application/pdf' : ''), name:file.name}, S.projId));
+    await saveNow();
+  }catch(e){ setSaveStat('この端末のブラウザには保存できません（プライベートモードなど）。「案件ファイルに書き出す」で保存してください。', true); }
+}
+async function applyRestore(m){
+  const st = m.state || {};
+  $('#ratio').value = st.ratio || 100;
+  S.mode = st.mode || 'u'; document.querySelectorAll('#modeSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v===S.mode));
+  S.asIs = !!st.asIs; S.inherit = st.inherit || null;
+  if(S.kind==='image' && st.dpi){ $('#dpi').value = st.dpi; S.pxPerMm0 = st.dpi/25.4*(S.imgScale || 1); }
+  const pages = JSON.parse(JSON.stringify(st.pages || {}));
+  Object.keys(pages).forEach(k => { pages[k].hist = []; });
+  const p1 = pages[1] || {lines:[], anns:[], rot:0};
+  for(let i=0;i<(p1.rot||0);i++) rotateCanvas();
+  S.lines = p1.lines || []; S.anns = p1.anns || []; S.hist = [];
+  S.pageState = pages;
+  if(S.kind==='pdf' && st.page > 1 && st.page <= S.pdf.numPages) await gotoPage(st.page);
+}
+async function afterLoad(file){
+  const R = S.restoring; S.restoring = null;
+  if(R){
+    await applyRestore(R);
+    S.projId = R.id; S.projName = R.name; S.projCreated = R.created; S.projThumb = R.thumb || makeThumb();
+    S.lastSaved = R.thumb ? JSON.stringify(projState()) + '|' + (S.projName || '') : '';
+    setSaveStat('保存済み'); syncProjUi(); renderList(); syncPageUi();
+    setPhase(calib() ? 'work' : 'scale');
+    return;
+  }
+  setPhase('scale');
+  await createProject(file);
+}
+async function openProject(id){
+  try{
+    const [m, f] = await Promise.all([idb('projects', 'readonly', s => s.get(id)), idb('files', 'readonly', s => s.get(id))]);
+    if(!m || !f) throw new Error('案件のデータが見つかりません。');
+    S.restoring = m;
+    await load(new File([f.bytes], f.name || m.fileName || 'drawing.pdf', {type:f.type || 'application/pdf'}));
+  }catch(e){ S.restoring = null; $('#loadMsg').innerHTML = note(esc(e.message || '案件を開けませんでした。'), 'bad'); }
+}
+async function renderProjects(){
+  const ul = $('#projList'); let list;
+  try{ list = (await idb('projects', 'readonly', s => s.getAll())) || []; }
+  catch(e){ ul.innerHTML = '<li class="projempty">このブラウザでは案件を保存できません（プライベートモードなど）。案件ファイルを開くことはできます。</li>'; return; }
+  list.sort((a, b) => b.updated - a.updated);
+  if(!list.length){ ul.innerHTML = '<li class="projempty">まだ保存した案件はありません。図面を読み込むと、自動でここに保存されます。</li>'; return; }
+  ul.innerHTML = list.map(m => {
+    const st = m.state || {};
+    const info = `${fmtDate(m.updated)} 更新 ・ 1/${st.ratio || 100}${st.numPages > 1 ? ' ・ ' + st.numPages + 'ページ' : ''}${st.calibrated ? '' : ' ・ 縮尺未設定'}`;
+    return `<li class="proj" data-id="${esc(m.id)}">
+      <button type="button" class="projopen" data-act="open">${m.thumb ? `<img src="${esc(m.thumb)}" alt="">` : '<span class="nothumb"></span>'}
+        <span class="projtxt"><b>${esc(m.name || '無題')}</b><small>${esc(info)}</small></span></button>
+      <button type="button" class="ghost danger" data-act="del">削除</button></li>`;
+  }).join('');
+}
+$('#projList').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-act]'); if(!b) return;
+  const id = b.closest('.proj').dataset.id;
+  if(b.dataset.act === 'open'){ openProject(id); return; }
+  if(b.dataset.armed){
+    try{ await idb('projects', 'readwrite', s => s.delete(id)); await idb('files', 'readwrite', s => s.delete(id)); }catch(_){}
+    renderProjects(); return;
+  }
+  b.dataset.armed = '1'; b.textContent = 'もう一度で削除';
+  setTimeout(() => { if(b.isConnected){ delete b.dataset.armed; b.textContent = '削除'; } }, 3500);
+});
+async function exportProject(){
+  if(!S.srcFile) return;
+  await saveNow();
+  const bytes = new Uint8Array(await S.srcFile.arrayBuffer());
+  const data = {format:'zumen-scale-project', version:1, name:S.projName || S.name, fileName:S.srcFile.name, fileType:S.srcFile.type,
+    created:S.projCreated || Date.now(), state:projState(), file:u8ToB64(bytes)};
+  const blob = new Blob([JSON.stringify(data)], {type:'application/json'});
+  S.deliverTo = '#projMsg';
+  try{ await deliver(blob, String(data.name || '案件').replace(/[\\/:*?"<>|]/g, '_') + '.zumen.json'); }
+  catch(e){ $('#projMsg').innerHTML = note('書き出せませんでした：' + esc(e.message || e), 'bad'); }
+  finally{ S.deliverTo = null; }
+}
+async function importProject(file){
+  const box = msgBox();
+  try{
+    const d = JSON.parse(await file.text());
+    if(d.format !== 'zumen-scale-project' || !d.file) throw new Error('このファイルは案件ファイルではありません。');
+    const id = newId(), bytes = b64ToU8(d.file), type = String(d.fileType || 'application/pdf');
+    const meta = {id, name:String(d.name || '読み込んだ案件'), created:d.created || Date.now(), updated:Date.now(),
+      fileName:String(d.fileName || 'drawing.pdf'), thumb:'', state:d.state || {}};
+    let stored = true;
+    try{ await idb('files', 'readwrite', s => s.put({bytes:bytes.buffer, type, name:meta.fileName}, id)); await idb('projects', 'readwrite', s => s.put(meta)); }
+    catch(_){ stored = false; }
+    if(stored) await openProject(id);
+    else { S.restoring = meta; await load(new File([bytes], meta.fileName, {type})); }
+  }catch(e){ box.innerHTML = note(esc(e.message || '案件ファイルを読み込めませんでした。'), 'bad'); }
+}
+$('#importBtn').onclick = () => $('#projFile').click();
+$('#projFile').onchange = e => { const f = e.target.files[0]; if(f) importProject(f); e.target.value = ''; };
+$('#projExport').onclick = exportProject;
+$('#projNameIn').addEventListener('input', e => { S.projName = e.target.value.trim() || S.name; syncProjUi(); });
+$('#projChip').addEventListener('click', () => setPanel(true, '#projSec'));
 async function renderPage(n){
   const page = await S.pdf.getPage(n);
   const vp1 = page.getViewport({scale:1});
@@ -2098,7 +2291,7 @@ $('#exportBtn').onclick = async () => {
 
 let lastUrl = null;
 async function deliver(blob, filename){
-  const msg = $('#exportMsg');
+  const msg = $(S.deliverTo || '#exportMsg');
   if(lastUrl) URL.revokeObjectURL(lastUrl);
   lastUrl = URL.createObjectURL(blob);
   const file = new File([blob], filename, {type:blob.type});
@@ -2208,7 +2401,7 @@ function setPhase(p){
   $('#stepStart').disabled = p==='start'; $('#stepScale').disabled = p!=='work';
   S.measure = null; S.pending = null;
   $('#panelTitle').textContent = p==='work' ? '確認・書き込み・出力' : '縮尺の設定';
-  if(p==='start') setPanel(false);
+  if(p==='start'){ setPanel(false); renderProjects(); }
   const fingerOnly = COARSE && !S.penSeen;   // phones / iPad without Pencil: one finger moves the drawing by default
   if(p === 'scale') setTool(fingerOnly ? 'pan' : 'line');
   if(p === 'work') setTool(fingerOnly ? 'pan' : 'measure');
@@ -2220,11 +2413,13 @@ function closeDrawing(){
   if(S.hi){ S.hi.c.width = 0; S.hi = null; }
   if(S.src) S.src.width = 0;
   S.src = null; S.pdf = null; S.pdfPage = null; S.pdfBytes = null; S.srcGen++;
+  S.projId = null; S.srcFile = null; S.projThumb = ''; syncProjUi();
   $('#appMsg').innerHTML = ''; $('#exportMsg').innerHTML = ''; $('#loadMsg').innerHTML = '';
   setPhase('start');
 }
 let closeArm = 0;
 function askClose(btn){
+  if(S.projId && !S.saveFailed){ saveNow().finally(closeDrawing); return; }   // already kept in the project list
   if(!S.anns.length || Date.now()-closeArm < 4000){ closeArm = 0; $('#newFileBtn').textContent = '別の図面を開く'; closeDrawing(); return; }
   closeArm = Date.now(); $('#newFileBtn').textContent = '書き込みは消えます。もう一度押すと閉じます';
   setTimeout(() => { if(closeArm && Date.now()-closeArm >= 3900){ closeArm = 0; $('#newFileBtn').textContent = '別の図面を開く'; } }, 4000);
