@@ -125,6 +125,8 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:13px}
 .mf.ang input{width:76px}
 .mf em{font-style:normal;font-size:12px;color:var(--muted)}
 .mmsg{font-size:13px;color:var(--muted)}
+.mquick{display:flex;gap:6px}
+.mquick button{padding:6px 10px;white-space:nowrap}
 .snapb{padding:5px 10px!important;min-height:34px!important}
 .tb.opts select{min-height:34px;width:auto;padding:4px 6px}
 .snapstep{display:flex;align-items:center;gap:5px}
@@ -565,6 +567,11 @@ input.tk-active{outline:2px solid var(--accent);outline-offset:1px}
       <span class="mtitle" id="mTitle">計測</span>
       <div class="mfields" id="mFields"></div>
       <span class="mmsg" id="mMsg" hidden></span>
+      <span class="mquick" id="mQuick" hidden>
+        <button type="button" data-rot="90" title="左に90°回す">↺ 90°</button>
+        <button type="button" data-rot="-90" title="右に90°回す">↻ 90°</button>
+        <button type="button" data-rot="0" title="横書きに戻す">0°</button>
+      </span>
       <button type="button" class="primary" id="mKeep">図面に残す</button>
       <button type="button" id="mClear">消す</button>
     </div>
@@ -793,9 +800,10 @@ function drawText(g, t){
   g.save(); g.font = `700 ${t.size}px ${FONT()}`; g.textBaseline='top'; g.textAlign='left';
   g.lineJoin='round'; g.lineWidth = t.size*0.24; g.strokeStyle='rgba(255,255,255,.92)';
   g.fillStyle = t.color;
+  g.translate(t.p.x, t.p.y); if(t.rot) g.rotate(-t.rot*Math.PI/180);   // angle: 0° = left to right, 90° = bottom to top
   String(t.text).split('\n').forEach((ln, i) => {
-    const y = t.p.y + i*t.size*1.25;
-    g.strokeText(ln, t.p.x, y); g.fillText(ln, t.p.x, y);
+    const y = i*t.size*1.25;
+    g.strokeText(ln, 0, y); g.fillText(ln, 0, y);
   });
   g.restore();
 }
@@ -912,6 +920,15 @@ function textBox(t){
   const lines = String(t.text).split('\n');
   return {x:t.p.x, y:t.p.y, w:Math.max(...lines.map(l => mctx.measureText(l).width)), h:t.size*(1.25*(lines.length-1) + 1.2)};
 }
+// point in the text's own frame (origin at its top-left, x along the text)
+function textLocal(t, p){
+  const th = (t.rot || 0)*Math.PI/180, dx = p.x - t.p.x, dy = p.y - t.p.y;
+  return {x: dx*Math.cos(th) - dy*Math.sin(th), y: dx*Math.sin(th) + dy*Math.cos(th)};
+}
+function textCorners(t, pad){
+  const b = textBox(t), th = (t.rot || 0)*Math.PI/180, c = Math.cos(th), s = Math.sin(th);
+  return [[-pad,-pad],[b.w+pad,-pad],[b.w+pad,b.h+pad],[-pad,b.h+pad]].map(([x,y]) => ({x:t.p.x + x*c + y*s, y:t.p.y - x*s + y*c}));
+}
 function shapeDist(p, sh){
   const {a, b} = sh;
   if(sh.kind==='arrow' || sh.kind==='line') return segDist(p, a, b);
@@ -932,7 +949,10 @@ function hitAnn(p){
       if(a.pts.length===1 && Math.hypot(p.x-a.pts[0].x,p.y-a.pts[0].y) < tol+a.w/2) return i;
       for(let j=1;j<a.pts.length;j++) if(segDist(p,a.pts[j-1],a.pts[j]) < tol+a.w/2) return i;
     }
-    if(a.type==='text'){ const b=textBox(a); if(p.x>b.x-tol && p.x<b.x+b.w+tol && p.y>b.y-tol && p.y<b.y+b.h+tol) return i; }
+    if(a.type==='text'){
+      const b = textBox(a), q = textLocal(a, p);
+      if(q.x > -tol && q.x < b.w+tol && q.y > -tol && q.y < b.h+tol) return i;
+    }
     if(a.type==='shape' && shapeDist(p, a) < tol + a.w/2) return i;
   }
   return -1;
@@ -980,7 +1000,10 @@ function shiftAnn(o, dx, dy){
 }
 function annBox(a, px){
   let xs, ys, pad = px(8);
-  if(a.type==='text'){ const b = textBox(a); return {x:b.x-pad, y:b.y-pad, w:b.w+pad*2, h:b.h+pad*2}; }
+  if(a.type==='text'){
+    const q = textCorners(a, pad), xs2 = q.map(v => v.x), ys2 = q.map(v => v.y), x0 = Math.min(...xs2), y0 = Math.min(...ys2);
+    return {x:x0, y:y0, w:Math.max(...xs2)-x0, h:Math.max(...ys2)-y0};
+  }
   if(a.type==='dim'){ xs = [a.a.x, a.b.x]; ys = [a.a.y, a.b.y]; pad = px(26); }
   else if(a.type==='shape'){ xs = [a.a.x, a.b.x]; ys = [a.a.y, a.b.y]; pad += a.w*(a.kind==='arrow' ? 4 : 0.5); }
   else { xs = a.pts.map(p => p.x); ys = a.pts.map(p => p.y); pad += a.w/2; }
@@ -1371,17 +1394,22 @@ function barTarget(){
   if(S.measure && (S.tool==='measure' || S.tool==='pan')) return {mode:'measure', obj:S.measure, kind:'dim'};
   const sel = S.tool==='select' ? S.anns[S.selAnn] : null;
   if(sel && (sel.type==='dim' || sel.type==='shape')) return {mode:'edit', obj:sel, kind: sel.type==='dim' ? 'dim' : sel.kind};
+  if(sel && sel.type==='text') return {mode:'edit', obj:sel, kind:'text'};
+  if(S.tool==='text' && ted.hidden && S.lastText && S.anns.includes(S.lastText)) return {mode:'edit', obj:S.lastText, kind:'text'};
   if(S.tool==='shape' && S.lastShape && S.anns.includes(S.lastShape)) return {mode:'edit', obj:S.lastShape, kind:S.lastShape.kind};
   return null;
 }
 const isBox = k => k==='rect' || k==='ellipse';
 function geomRead(o, kind, c){
+  if(kind==='text') return {ang:o.rot || 0};
   const k = ratio(), dx = (o.b.x-o.a.x)*c.sx*k, dy = (o.b.y-o.a.y)*c.sy*k;
   if(isBox(kind)) return {w:Math.abs(dx), h:Math.abs(dy)};
   let ang = Math.atan2(-dy, dx)*180/Math.PI; if(ang < 0) ang += 360;
   return {len:Math.hypot(dx, dy), ang};
 }
+const normAng = a => { a = ((a % 360) + 360) % 360; return Math.round(a*10)/10; };
 function geomWrite(o, kind, v, c){
+  if(kind==='text'){ if(isFinite(v.ang)) o.rot = normAng(v.ang); return; }
   const k = ratio();
   if(isBox(kind)){
     const sxn = Math.sign(o.b.x-o.a.x) || 1, syn = Math.sign(o.b.y-o.a.y) || 1;
@@ -1398,14 +1426,16 @@ function updateMeasureBar(){
   const bar = $('#mbar'), T = barTarget(), c = calib();
   if(!T){ bar.hidden = true; barKey = ''; return; }
   bar.hidden = false;
-  const title = T.mode==='measure' ? '計測' : ({dim:'寸法', line:'直線', arrow:'矢印', rect:'四角', ellipse:'円'})[T.kind];
+  const title = T.mode==='measure' ? '計測' : ({dim:'寸法', line:'直線', arrow:'矢印', rect:'四角', ellipse:'円', text:'文字の向き'})[T.kind];
+  const isText = T.kind==='text';
+  $('#mQuick').hidden = !isText;
   $('#mTitle').textContent = title;
   $('#mKeep').hidden = T.mode!=='measure'; $('#mKeep').disabled = !c;
   $('#mClear').textContent = T.mode==='measure' ? '消す' : '閉じる';
-  $('#mMsg').hidden = !!c; $('#mMsg').textContent = '先に縮尺を合わせてください';
-  const box = $('#mFields'); box.hidden = !c;
-  if(!c) return;
-  const fields = isBox(T.kind) ? [['w','幅','mm'],['h','高さ','mm']] : [['len','長さ','mm'],['ang','角度','°']];
+  $('#mMsg').hidden = !!c || isText; $('#mMsg').textContent = '先に縮尺を合わせてください';
+  const box = $('#mFields'); box.hidden = !c && !isText;
+  if(!c && !isText) return;
+  const fields = isText ? [['ang','角度','°']] : isBox(T.kind) ? [['w','幅','mm'],['h','高さ','mm']] : [['len','長さ','mm'],['ang','角度','°']];
   const key = T.kind + '|' + fields.map(f => f[0]).join();
   if(key !== barKey){
     barKey = key;
@@ -1426,12 +1456,19 @@ function updateMeasureBar(){
   });
 }
 function applyBar(){
-  const T = barTarget(), c = calib(); if(!T || !c) return;
+  const T = barTarget(), c = calib(); if(!T || (!c && T.kind!=='text')) return;
   const v = {}; $('#mFields').querySelectorAll('input').forEach(i => v[i.dataset.f] = parseFloat(i.value));
   if(T.mode==='edit' && S.sizeHistFor !== T.obj){ pushHist(); S.sizeHistFor = T.obj; }
   geomWrite(T.obj, T.kind, v, c);
   draw(); placeDimEd();
 }
+document.querySelectorAll('#mQuick button').forEach(b => b.addEventListener('click', () => {
+  const T = barTarget(); if(!T || T.kind!=='text') return;
+  if(S.sizeHistFor !== T.obj){ pushHist(); S.sizeHistFor = T.obj; }
+  const d = +b.dataset.rot;
+  T.obj.rot = d === 0 ? 0 : normAng((T.obj.rot || 0) + d);
+  draw(); updateMeasureBar();
+}));
 // after drawing with a mouse, the first number is ready to type over
 function focusSizeBar(){
   updateMeasureBar();
@@ -1447,7 +1484,7 @@ $('#mKeep').onclick = () => {
 $('#mClear').onclick = () => {
   const T = barTarget();
   if(T && T.mode==='measure') S.measure = null;
-  else { S.lastShape = null; if(S.tool==='select') S.selAnn = -1; }
+  else { S.lastShape = null; S.lastText = null; if(S.tool==='select') S.selAnn = -1; }
   updateMeasureBar(); syncSizeUi(); syncShapeUi(); draw();
 };
 
@@ -1490,10 +1527,11 @@ function commitText(cancel){
     if(idx !== undefined){
       const a = S.anns[idx];
       if(v !== a.text || a.color !== S.textColor || a.size !== S.textSize){
-        pushHist(); if(v){ a.text = v; a.color = S.textColor; a.size = S.textSize; } else S.anns.splice(idx,1);
+        pushHist(); if(v){ a.text = v; a.color = S.textColor; a.size = S.textSize; S.lastText = a; S.sizeHistFor = a; } else S.anns.splice(idx,1);
       }
     } else if(v){
-      pushHist(); S.anns.push({type:'text', p:S.textAt, text:v, color:S.textColor || COLORS[S.color], size:S.textSize});
+      const t = {type:'text', p:S.textAt, text:v, color:S.textColor || COLORS[S.color], size:S.textSize, rot:0};
+      pushHist(); S.anns.push(t); S.lastText = t; S.sizeHistFor = t;
     }
   }
   S.editing = undefined; S.textAt = null; annsChanged();
